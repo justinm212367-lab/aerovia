@@ -411,14 +411,15 @@
         </div>
 
         <div class="panel" style="margin-top: 22px;">
-          <h3 class="panel-title">Connecting Your Chosen Payment Processor</h3>
-          <p class="panel-subtitle">AeroVia uses a clean adapter interface in <span class="mono">server/payment-gateway.js</span> so you can plug in Adyen, Braintree/PayPal, Square, Checkout.com, or any other PCI-compliant processor without changing booking logic.</p>
+          <h3 class="panel-title">Connecting PayPal Checkout</h3>
+          <p class="panel-subtitle">AeroVia includes a built-in PayPal Orders v2 adapter in <span class="mono">server/payment-gateway.js</span> supporting both PayPal Wallet and Debit/Credit Card checkout inside PayPal's hosted flow. Start in PayPal Sandbox before switching to Live.</p>
           <pre class="code-block">cp .env.example .env
-# Register your processor adapter in server/payment-gateway.js, then set:
-PAYMENT_PROVIDER=your_provider
-PAYMENT_PUBLIC_KEY=your_public_key
-PAYMENT_SECRET_KEY=your_secret_key
-PAYMENT_WEBHOOK_SECRET=your_webhook_secret
+# Get your Client ID &amp; Secret at developer.paypal.com (Sandbox tab first):
+PAYMENT_PROVIDER=paypal
+PAYPAL_ENV=sandbox
+PAYPAL_CLIENT_ID=your_paypal_client_id
+PAYPAL_CLIENT_SECRET=your_paypal_client_secret
+PAYPAL_WEBHOOK_ID=your_paypal_webhook_id
 NODE_ENV=production
 npm start</pre>
         </div>
