@@ -31,7 +31,7 @@ Open `http://localhost:4173`.
 
 ## Going Live Safely
 
-1. Deploy over **HTTPS (TLS)** using `render.yaml`, Railway, Fly.io, or the included `Dockerfile`.
+1. Deploy the full Node.js app over **HTTPS (TLS)** using **Railway**, **Fly.io**, or any container host with the included `Dockerfile` (a frontend-only sandbox preview can also be published on GitHub Pages from the `gh-pages` branch).
 2. Implement and register your chosen PCI-DSS Level 1 processor adapter in `server/payment-gateway.js`, then configure `PAYMENT_PROVIDER`, `PAYMENT_PUBLIC_KEY`, `PAYMENT_SECRET_KEY`, and `PAYMENT_WEBHOOK_SECRET` in your host's environment variables.
 3. Replace the sample flight catalog in `server/flights.js` with a live airline/GDS API (such as Duffel or Amadeus) to issue real tickets.
 4. Replace `data/bookings.json` and the in-memory idempotency/rate-limit stores with a persistent database (e.g. PostgreSQL + Redis).
