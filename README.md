@@ -29,9 +29,14 @@ Open `http://localhost:4173`.
 | `4000 0000 0000 3220` | Triggers 3D Secure (SCA) verification modal |
 | `4000 0000 0000 0002` | Simulated bank decline (`402`) |
 
-## Going Live Safely
+## Going Live with PayPal Safely
 
-1. Deploy the full Node.js app over **HTTPS (TLS)** using **Railway**, **Fly.io**, or any container host with the included `Dockerfile` (a frontend-only sandbox preview can also be published on GitHub Pages from the `gh-pages` branch).
-2. Implement and register your chosen PCI-DSS Level 1 processor adapter in `server/payment-gateway.js`, then configure `PAYMENT_PROVIDER`, `PAYMENT_PUBLIC_KEY`, `PAYMENT_SECRET_KEY`, and `PAYMENT_WEBHOOK_SECRET` in your host's environment variables.
+1. Deploy the full Node.js app over **HTTPS (TLS)** using **Railway**, **Fly.io**, or any container host with the included `Dockerfile` (a frontend-only sandbox preview is published on GitHub Pages from the `gh-pages` branch).
+2. Create an app at [developer.paypal.com](https://developer.paypal.com) (**Sandbox** tab first), then set these environment variables on your host (never commit them to git):
+   - `PAYMENT_PROVIDER=paypal`
+   - `PAYPAL_ENV=sandbox` *(switch to `live` only after testing & business approval)*
+   - `PAYPAL_CLIENT_ID=<your_client_id>`
+   - `PAYPAL_CLIENT_SECRET=<your_client_secret>`
+   - `PAYPAL_WEBHOOK_ID=<your_webhook_id>` *(optional, for `POST /api/webhooks/payment`)*
 3. Replace the sample flight catalog in `server/flights.js` with a live airline/GDS API (such as Duffel or Amadeus) to issue real tickets.
 4. Replace `data/bookings.json` and the in-memory idempotency/rate-limit stores with a persistent database (e.g. PostgreSQL + Redis).

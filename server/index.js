@@ -21,7 +21,6 @@ import {
   isValidDate,
   isValidEmail,
   sanitizeText,
-  verifyWebhookSignature,
 } from './security.js';
 
 import { createPaymentGateway } from './payment-gateway.js';
@@ -541,22 +540,21 @@ export function createAppServer(options = {}) {
       return;
     }
 
-    // Provider-agnostic signed webhook receiver (timing-safe HMAC-SHA256 verification on raw body)
+    // Payment webhook receiver (delegates signature verification to active gateway adapter)
     if (pathname === '/api/webhooks/payment' && method === 'POST') {
       try {
         const rawBody = await readRawBody(req);
-        const signature = req.headers[gateway.webhookHeader];
-        if (!gateway.webhookSecret) {
-          sendJson(res, 501, { error: 'PAYMENT_WEBHOOK_SECRET is not configured in sandbox mode.' });
+        const result = await gateway.verifyWebhook(req, rawBody);
+        if (!result.configured) {
+          sendJson(res, 501, { error: 'Webhook verification is not configured for the active payment provider.' });
           return;
         }
-        const ok = verifyWebhookSignature(rawBody, signature, gateway.webhookSecret);
-        if (!ok) {
+        if (!result.valid) {
           sendJson(res, 400, { error: 'Invalid webhook signature.' });
           return;
         }
         const event = JSON.parse(rawBody);
-        sendJson(res, 200, { received: true, type: event.type || 'unknown' });
+        sendJson(res, 200, { received: true, type: event.event_type || event.type || 'unknown' });
       } catch {
         sendJson(res, 400, { error: 'Webhook verification failed.' });
       }

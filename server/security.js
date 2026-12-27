@@ -86,7 +86,7 @@ export function applySecurityHeaders(res, { isProduction = false, cspOrigins = {
     `script-src ${joinSources("'self'", cspOrigins.script)}`,
     "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'",
     "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data:",
+    `img-src ${joinSources("'self' data:", cspOrigins.img)}`,
     `connect-src ${joinSources("'self'", cspOrigins.connect)}`,
     `frame-src ${cspOrigins.frame?.length ? joinSources("'self'", cspOrigins.frame) : "'none'"}`,
     "frame-ancestors 'none'",

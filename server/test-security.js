@@ -127,8 +127,68 @@ try {
   const rightLookup = await fetch(`${base}/api/bookings/${booking.bookingRef}?lastName=vance`);
   assert.equal(rightLookup.status, 200);
 
+  // PayPal adapter unit tests (using mocked fetch — zero network calls)
+  const { createPaymentGateway } = await import('./payment-gateway.js');
+  assert.throws(
+    () => createPaymentGateway({ PAYMENT_PROVIDER: 'paypal' }),
+    /PAYPAL_CLIENT_ID/,
+    'PayPal adapter must fail fast when credentials are missing'
+  );
+
+  const pp = createPaymentGateway({
+    PAYMENT_PROVIDER: 'paypal',
+    PAYPAL_ENV: 'sandbox',
+    PAYPAL_CLIENT_ID: 'test_client_id_abc',
+    PAYPAL_CLIENT_SECRET: 'test_secret_xyz',
+  });
+  assert.equal(pp.mode, 'paypal');
+  assert.equal(pp.getPublicClientConfig().publicKey, 'test_client_id_abc');
+  assert.equal('clientSecret' in pp.getPublicClientConfig(), false, 'Secret key must never be exposed to client');
+  assert.ok(pp.cspOrigins.script.includes('https://*.paypal.com'));
+  assert.ok(pp.cspOrigins.img.includes('https://*.paypalobjects.com'));
+
+  const realFetch = globalThis.fetch;
+  try {
+    // Mock OAuth token + create order + capture order (valid + mismatched amount)
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      if (u.endsWith('/v1/oauth2/token')) {
+        return new Response(JSON.stringify({ access_token: 'mock_tok', expires_in: 3600 }), { status: 200 });
+      }
+      if (u.endsWith('/v2/checkout/orders')) {
+        return new Response(JSON.stringify({ id: 'ORDER123456789' }), { status: 201 });
+      }
+      if (u.includes('/capture')) {
+        return new Response(JSON.stringify({
+          id: 'ORDER123456789',
+          status: 'COMPLETED',
+          payment_source: { card: { brand: 'VISA', last_digits: '4242' } },
+          purchase_units: [{ payments: { captures: [{ id: 'CAP999', status: 'COMPLETED', amount: { value: '500.00' } }] } }],
+        }), { status: 201 });
+      }
+      throw new Error(`Unexpected mocked URL: ${u}`);
+    };
+
+    const session = await pp.createPaymentSession({ amountCents: 50000, currency: 'USD', idempotencyKey: 'idem-pp-1' });
+    assert.equal(session.orderId, 'ORDER123456789');
+
+    const captured = await pp.verifyPaymentConfirmation({ paypalOrderId: 'ORDER123456789' }, 50000);
+    assert.equal(captured.paymentReferenceId, 'CAP999');
+    assert.equal(captured.brand, 'Visa');
+    assert.equal(captured.last4, '4242');
+
+    await assert.rejects(
+      () => pp.verifyPaymentConfirmation({ paypalOrderId: 'ORDER123456789' }, 65000),
+      /amount does not match/i,
+      'PayPal adapter must reject mismatched captured amount'
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
   console.log('ALL SECURITY CHECKS PASSED:');
-  console.log('  - Provider-agnostic payment gateway defaults to sandbox');
+  console.log('  - Default sandbox & PayPal Orders v2 adapter verified');
+  console.log('  - PayPal secret isolation, CSP origins, and amount-mismatch guard verified');
   console.log('  - CSP / X-Frame-Options / X-Content-Type-Options headers verified');
   console.log('  - Raw card field rejection verified (400 forbidden_card_field)');
   console.log('  - Luhn-valid PAN detection in free text verified (400 raw_pan_detected)');

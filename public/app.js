@@ -164,11 +164,13 @@ async function init() {
   state.config = await res.json();
 
   const badge = $('payment-mode-badge');
-  if (state.config.mode === 'sandbox') {
-    badge.textContent = 'Sandbox Mode';
-  } else {
-    badge.textContent = `${state.config.provider} Verified`;
+  if (state.config.mode === 'paypal') {
+    const isLive = state.config.paypalEnv === 'live';
+    badge.textContent = isLive ? 'PayPal Live' : 'PayPal Sandbox';
     badge.classList.add('live');
+    initPayPalCheckout(state.config.publicKey, state.config.paypalEnv);
+  } else {
+    badge.textContent = 'Sandbox Mode';
   }
 
   populateAirports();
@@ -179,6 +181,81 @@ async function init() {
   $('search-return').value = state.search.returnDate;
   $('search-depart').min = formatDateInput(1);
   $('search-return').min = formatDateInput(1);
+}
+
+function initPayPalCheckout(clientId, paypalEnv) {
+  if (!clientId) return;
+
+  const isLive = paypalEnv === 'live';
+  const notice = $('checkout-mode-notice');
+  notice.className = isLive ? 'notice-bar secure' : 'notice-bar sandbox';
+  notice.innerHTML = isLive
+    ? '<div><strong>PayPal Live Checkout active:</strong> Pay with Debit/Credit Card or PayPal Wallet inside PayPal\'s hosted checkout. Card details never touch AeroVia servers.</div>'
+    : '<div><strong>PayPal Sandbox active:</strong> Use a PayPal Sandbox buyer account or test card inside the PayPal button flow. No real money is charged.</div>';
+
+  $('hosted-frame-title').textContent = 'PayPal Hosted Checkout (Card & Wallet)';
+  $('card-brand-pill').textContent = 'PAYPAL';
+  $('test-cards-bar').classList.add('hidden');
+  $('sandbox-card-fields').innerHTML = '<div id="paypal-buttons-container" class="span-2" style="min-height: 92px; padding-top: 4px;">Loading PayPal checkout…</div>';
+  $('pay-submit-btn').classList.add('hidden');
+
+  const script = document.createElement('script');
+  script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons&enable-funding=card,venmo`;
+  script.async = true;
+  script.onload = () => {
+    const mount = $('paypal-buttons-container');
+    if (!window.paypal || !mount) return;
+    mount.innerHTML = '';
+
+    window.paypal.Buttons({
+      style: {
+        layout: 'vertical',
+        color: 'blue',
+        shape: 'rect',
+        label: 'pay',
+        height: 44,
+      },
+      async createOrder() {
+        showError('checkout-error', '');
+        const res = await fetch('/api/payments/create-session', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': state.idempotencyKey,
+          },
+          body: JSON.stringify({
+            outboundFlightId: state.selectedOutboundId,
+            returnFlightId: state.tripType === 'roundtrip' ? state.selectedInboundId : null,
+            cabinId: state.cabinId,
+            passengersCount: state.search.passengersCount,
+            seats: state.seats,
+            extraBags: state.extraBags,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.orderId) {
+          throw new Error(data.error || 'Could not start PayPal checkout.');
+        }
+        return data.orderId;
+      },
+      async onApprove(data) {
+        const postal = ($('billing-postal').value || '').trim() || '00000';
+        state.billingPostal = postal;
+        await submitTokenizedBooking({ paypalOrderId: data.orderID });
+      },
+      onCancel() {
+        showError('checkout-error', 'PayPal checkout was canceled. No charge was made.');
+      },
+      onError(err) {
+        showError('checkout-error', err?.message || 'PayPal encountered an error. Please try again.');
+      },
+    }).render('#paypal-buttons-container');
+  };
+  script.onerror = () => {
+    const mount = $('paypal-buttons-container');
+    if (mount) mount.textContent = 'Could not load PayPal SDK. Check your PayPal Client ID and network settings.';
+  };
+  document.head.appendChild(script);
 }
 
 function populateAirports() {
@@ -298,25 +375,31 @@ function bindEvents() {
   $('fill-card-decline').addEventListener('click', () => fillTestCard('4000 0000 0000 0002', '04/30', '112'));
 
   // Live formatting & brand detection inside sandbox card input
-  $('card-number').addEventListener('input', (e) => {
-    const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
-    e.target.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
-    $('card-brand-pill').textContent = digits ? detectCardBrand(digits).toUpperCase() : 'CARD';
-    $('card-number-err').classList.add('hidden');
-    updatePayloadPreview();
-  });
+  if ($('card-number')) {
+    $('card-number').addEventListener('input', (e) => {
+      const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
+      e.target.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+      $('card-brand-pill').textContent = digits ? detectCardBrand(digits).toUpperCase() : 'CARD';
+      $('card-number-err').classList.add('hidden');
+      updatePayloadPreview();
+    });
+  }
 
-  $('card-expiry').addEventListener('input', (e) => {
-    let digits = e.target.value.replace(/\D/g, '').slice(0, 4);
-    if (digits.length >= 3) digits = `${digits.slice(0, 2)}/${digits.slice(2)}`;
-    e.target.value = digits;
-    $('card-expiry-err').classList.add('hidden');
-  });
+  if ($('card-expiry')) {
+    $('card-expiry').addEventListener('input', (e) => {
+      let digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+      if (digits.length >= 3) digits = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+      e.target.value = digits;
+      $('card-expiry-err').classList.add('hidden');
+    });
+  }
 
-  $('card-cvc').addEventListener('input', (e) => {
-    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
-    $('card-cvc-err').classList.add('hidden');
-  });
+  if ($('card-cvc')) {
+    $('card-cvc').addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+      $('card-cvc-err').classList.add('hidden');
+    });
+  }
 
   $('billing-postal').addEventListener('input', (e) => {
     state.billingPostal = e.target.value.trim();
@@ -801,11 +884,7 @@ function syncCheckoutDefaults() {
 }
 
 function buildSanitizedPreviewPayload() {
-  const digits = ($('card-number')?.value || '').replace(/\D/g, '');
-  const last4 = digits.length >= 4 ? digits.slice(-4) : '4242';
-  const brand = digits ? detectCardBrand(digits) : 'Visa';
-
-  return {
+  const base = {
     outboundFlightId: state.selectedOutboundId,
     returnFlightId: state.tripType === 'roundtrip' ? state.selectedInboundId : null,
     cabinId: state.cabinId,
@@ -814,11 +893,27 @@ function buildSanitizedPreviewPayload() {
     extraBags: state.extraBags,
     contactEmail: state.contactEmail || 'traveler@example.com',
     billingPostal: state.billingPostal || $('billing-postal')?.value || '10001',
+    idempotencyKey: state.idempotencyKey,
+  };
+
+  if (state.config?.mode === 'paypal') {
+    return {
+      ...base,
+      // NOTICE: Zero card number, zero expiry, zero CVC — handled entirely by PayPal!
+      paypalOrderId: '<created_by_paypal_sdk_on_approve>',
+    };
+  }
+
+  const digits = ($('card-number')?.value || '').replace(/\D/g, '');
+  const last4 = digits.length >= 4 ? digits.slice(-4) : '4242';
+  const brand = digits ? detectCardBrand(digits) : 'Visa';
+
+  return {
+    ...base,
     // NOTICE: Zero card number, zero expiry, zero CVC!
     paymentToken: 'pm_sandbox_<generated_on_submit>',
     cardBrand: brand,
     cardLast4: last4,
-    idempotencyKey: state.idempotencyKey,
   };
 }
 
@@ -830,6 +925,10 @@ function updatePayloadPreview() {
 async function handleCheckoutSubmit(e) {
   e.preventDefault();
   showError('checkout-error', '');
+
+  if (state.config?.mode === 'paypal') {
+    return; // PayPal Checkout Buttons handle order creation and approval
+  }
 
   const postal = $('billing-postal').value.trim();
   state.billingPostal = postal;
@@ -993,7 +1092,7 @@ function buildBoardingPassHtml(b) {
         ` : ''}
 
         <div class="bp-payment-strip">
-          <span>Payment: <strong class="mono">${esc(b.payment.brand)} •••• ${esc(b.payment.last4)}</strong>${b.payment.threeDSecure ? ' · 3DS Verified' : ''}</span>
+          <span>Payment: <strong class="mono">${b.payment.last4 === 'WALLET' ? esc(b.payment.brand) + ' Wallet' : esc(b.payment.brand) + ' •••• ' + esc(b.payment.last4)}</strong>${b.payment.threeDSecure ? ' · 3DS Verified' : ''}</span>
           <span class="mono" style="color:var(--ink-muted);">${esc(b.payment.paymentReferenceId || b.payment.paymentIntentId || '')}</span>
         </div>
       </div>
