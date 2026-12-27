@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AeroVia — Book Flights with Verified, Tokenized Checkout</title>
+  <meta name="description" content="Search routes, pick seats, and book flights with PCI-SAQ-A tokenized credit card checkout. Zero raw card data ever touches the application server.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <button type="button" class="brand" id="nav-brand-btn" aria-label="AeroVia home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+          </svg>
+        </span>
+        <span>AeroVia</span>
+      </button>
+
+      <nav class="nav-links" aria-label="Main navigation">
+        <button type="button" class="nav-link active" id="nav-book-btn" data-view="home">Book</button>
+        <button type="button" class="nav-link" id="nav-routes-btn" data-view="routes">Routes</button>
+        <button type="button" class="nav-link" id="nav-manage-btn" data-view="manage">Manage Trip</button>
+        <button type="button" class="nav-link" id="nav-security-btn" data-view="security">Payment Security</button>
+      </nav>
+
+      <span class="mode-tag" id="payment-mode-badge">Live Demo (Sandbox)</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Home / Search View -->
+    <section id="view-home">
+      <div class="hero">
+        <img src="images/hero-aviation.jpg" alt="Sunlit clouds seen from an aircraft wing window at twilight" class="hero-bg">
+        <div class="hero-scrim"></div>
+        <div class="container hero-content">
+          <div class="hero-copy">
+            <h1>Book flights with verified checkout.</h1>
+            <p>Search nonstop and connecting routes with transparent fares, interactive seat selection, and tokenized card payments that keep raw card data off our servers.</p>
+          </div>
+
+          <form class="search-card" id="flight-search-form" novalidate>
+            <div class="search-top-row">
+              <div class="trip-toggle" role="tablist" aria-label="Trip type">
+                <button type="button" id="trip-roundtrip-btn" class="active" role="tab" aria-selected="true">Round-trip</button>
+                <button type="button" id="trip-oneway-btn" role="tab" aria-selected="false">One-way</button>
+              </div>
+              <span class="search-meta-note">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <path d="m9 12 2 2 4-4"/>
+                </svg>
+                Server-verified fares · Tokenized checkout
+              </span>
+            </div>
+
+            <div class="search-grid" id="search-grid">
+              <div class="field">
+                <label for="search-origin">From</label>
+                <select id="search-origin" class="select" required></select>
+              </div>
+
+              <button type="button" class="swap-btn" id="swap-airports-btn" aria-label="Swap origin and destination" title="Swap airports">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>
+                </svg>
+              </button>
+
+              <div class="field">
+                <label for="search-destination">To</label>
+                <select id="search-destination" class="select" required></select>
+              </div>
+
+              <div class="field">
+                <label for="search-depart">Depart</label>
+                <input id="search-depart" type="date" class="input" required>
+              </div>
+
+              <div class="field" id="return-date-field">
+                <label for="search-return">Return</label>
+                <input id="search-return" type="date" class="input">
+              </div>
+
+              <div class="field">
+                <label for="search-passengers">Travelers</label>
+                <select id="search-passengers" class="select">
+                  <option value="1">1 Adult</option>
+                  <option value="2">2 Adults</option>
+                  <option value="3">3 Adults</option>
+                  <option value="4">4 Adults</option>
+                  <option value="5">5 Adults</option>
+                  <option value="6">6 Adults</option>
+                </select>
+              </div>
+
+              <button type="submit" class="btn btn-primary" id="search-submit-btn">Search Flights</button>
+            </div>
+            <div id="search-error" class="toast-msg hidden" role="alert"></div>
+          </form>
+        </div>
+      </div>
+
+      <div class="section container" id="routes-anchor">
+        <div class="section-header">
+          <div>
+            <h2>Featured routes</h2>
+            <p>Select any destination below to pre-fill available flights and compare cabins.</p>
+          </div>
+        </div>
+        <div class="dest-grid" id="destinations-grid"></div>
+      </div>
+
+      <div class="section container" style="padding-top: 0;">
+        <div class="assurance-strip">
+          <div class="assurance-item">
+            <h3>
+              <svg class="assurance-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              Zero raw card storage
+            </h3>
+            <p>Your server strictly rejects raw card numbers or CVVs. Payments are tokenized client-side inside an isolated sandbox frame — ready to connect to any PCI-DSS Level 1 processor (Adyen, Braintree/PayPal, Square, or Checkout.com).</p>
+          </div>
+          <div class="assurance-item">
+            <h3>
+              <svg class="assurance-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              Server-verified pricing
+            </h3>
+            <p>Fares, cabin multipliers, seat fees, baggage, and taxes are calculated solely on the server so tampered client prices can never alter a charge.</p>
+          </div>
+          <div class="assurance-item">
+            <h3>
+              <svg class="assurance-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              Duplicate-charge protection
+            </h3>
+            <p>Every checkout carries a unique Idempotency-Key so retries or accidental double-clicks return the existing confirmation instead of charging twice.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Booking Multi-Step View -->
+    <section id="view-booking" class="flow-section container hidden">
+      <div class="stepper no-print" role="navigation" aria-label="Booking steps">
+        <button type="button" class="step-btn active" id="step-tab-flights" data-step="flights">
+          <span class="step-num">1</span> Flights &amp; Cabin
+        </button>
+        <span class="step-divider" aria-hidden="true"></span>
+        <button type="button" class="step-btn" id="step-tab-passengers" data-step="passengers">
+          <span class="step-num">2</span> Travelers &amp; Seats
+        </button>
+        <span class="step-divider" aria-hidden="true"></span>
+        <button type="button" class="step-btn" id="step-tab-checkout" data-step="checkout">
+          <span class="step-num">3</span> Safe Checkout
+        </button>
+        <span class="step-divider" aria-hidden="true"></span>
+        <button type="button" class="step-btn" id="step-tab-confirm" data-step="confirm">
+          <span class="step-num">4</span> Boarding Pass
+        </button>
+      </div>
+
+      <!-- Step 1: Flights -->
+      <div id="step-panel-flights" class="booking-grid">
+        <div>
+          <div class="panel">
+            <div class="section-header" style="margin-bottom: 14px;">
+              <div>
+                <h2 class="panel-title" id="results-heading">Outbound flights</h2>
+                <p class="panel-subtitle" style="margin-bottom: 0;" id="results-subheading"></p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="modify-search-btn">Modify search</button>
+            </div>
+
+            <div class="filter-bar">
+              <div class="filter-pills">
+                <button type="button" class="chip active" id="filter-all-btn" data-stops="all">All flights</button>
+                <button type="button" class="chip" id="filter-nonstop-btn" data-stops="0">Nonstop only</button>
+              </div>
+              <select id="sort-flights-select" class="select" style="width: auto; height: 34px; font-size: 13px;">
+                <option value="price">Sort: Cheapest</option>
+                <option value="duration">Sort: Fastest</option>
+                <option value="depart">Sort: Earliest</option>
+              </select>
+            </div>
+
+            <div id="outbound-flight-list" class="flight-list"></div>
+          </div>
+
+          <div class="panel hidden" id="inbound-panel">
+            <h2 class="panel-title" id="inbound-heading">Return flights</h2>
+            <p class="panel-subtitle" id="inbound-subheading"></p>
+            <div id="inbound-flight-list" class="flight-list"></div>
+          </div>
+
+          <div class="panel" id="cabin-panel">
+            <h2 class="panel-title">Choose cabin fare</h2>
+            <p class="panel-subtitle">Compare baggage and change flexibility before entering traveler details.</p>
+            <div class="cabin-grid" id="cabin-options-grid"></div>
+            <div class="action-row">
+              <button type="button" class="btn btn-secondary" id="back-to-home-btn">Back to search</button>
+              <button type="button" class="btn btn-primary" id="continue-to-passengers-btn">Continue to travelers &amp; seats</button>
+            </div>
+          </div>
+        </div>
+        <aside class="summary-sticky" id="summary-slot-flights"></aside>
+      </div>
+
+      <!-- Step 2: Passengers & Seats -->
+      <div id="step-panel-passengers" class="booking-grid hidden">
+        <div>
+          <div class="panel">
+            <h2 class="panel-title">Traveler details</h2>
+            <p class="panel-subtitle">Names must match government-issued photo ID or passport.</p>
+            <div id="passengers-form-container"></div>
+            <div class="form-grid" style="margin-top: 8px;">
+              <div class="field span-2">
+                <label for="contact-email">Confirmation email</label>
+                <input id="contact-email" type="email" class="input" placeholder="traveler@example.com" autocomplete="email" required>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2 class="panel-title">Checked baggage</h2>
+            <p class="panel-subtitle" id="baggage-included-note"></p>
+            <div class="bag-row">
+              <div>
+                <strong>Additional checked bags (50 lb / 23 kg)</strong>
+                <div style="font-size: 13px; color: var(--ink-muted);" id="bag-price-label">$45 per bag</div>
+              </div>
+              <div class="stepper-ctrl">
+                <button type="button" id="bag-minus-btn" aria-label="Remove checked bag">−</button>
+                <span id="bag-count-display">0</span>
+                <button type="button" id="bag-plus-btn" aria-label="Add checked bag">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2 class="panel-title">Select seats</h2>
+            <p class="panel-subtitle">Pick one seat per traveler for your outbound flight. Click an assigned seat to release it.</p>
+            <div class="seat-legend">
+              <span class="legend-item"><span class="legend-swatch business"></span> Business</span>
+              <span class="legend-item"><span class="legend-swatch extra"></span> Extra legroom (+$45)</span>
+              <span class="legend-item"><span class="legend-swatch"></span> Standard</span>
+              <span class="legend-item"><span class="legend-swatch selected"></span> Selected</span>
+              <span class="legend-item"><span class="legend-swatch occupied"></span> Occupied</span>
+            </div>
+            <div class="fuselage" id="seat-map-container" aria-label="Aircraft seat map"></div>
+            <div id="passengers-error" class="toast-msg hidden" role="alert"></div>
+            <div class="action-row">
+              <button type="button" class="btn btn-secondary" id="back-to-flights-btn">Back to flights</button>
+              <button type="button" class="btn btn-primary" id="continue-to-checkout-btn">Continue to safe checkout</button>
+            </div>
+          </div>
+        </div>
+        <aside class="summary-sticky" id="summary-slot-passengers"></aside>
+      </div>
+
+      <!-- Step 3: Safe Checkout -->
+      <div id="step-panel-checkout" class="booking-grid hidden">
+        <div>
+          <form class="panel" id="checkout-form" novalidate>
+            <h2 class="panel-title">Safe tokenized checkout</h2>
+            <p class="panel-subtitle">Review your card details inside the isolated payment frame. Do not enter a real credit card while in Sandbox Mode.</p>
+
+            <div class="notice-bar sandbox" id="checkout-mode-notice">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:2px;" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <div>
+                <strong>Demo Sandbox Tokenization active:</strong> No real money is charged. Card inputs are tokenized in your browser into a one-time <span class="mono">pm_sandbox_…</span> token, cleared immediately, and never transmitted to or stored on the server.
+              </div>
+            </div>
+
+            <div class="test-cards-row" id="test-cards-bar">
+              <span class="test-cards-label">Test cards:</span>
+              <button type="button" class="chip" id="fill-card-visa">Visa •••• 4242 (Approve)</button>
+              <button type="button" class="chip" id="fill-card-3ds">Visa •••• 3220 (3D Secure)</button>
+              <button type="button" class="chip" id="fill-card-decline">Visa •••• 0002 (Decline)</button>
+            </div>
+
+            <div class="hosted-card-frame" id="card-element-container">
+              <div class="hosted-frame-header">
+                <span class="hosted-frame-label">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <span id="hosted-frame-title">Isolated Tokenization Field</span>
+                </span>
+                <span class="card-brand-pill" id="card-brand-pill">CARD</span>
+              </div>
+
+              <div class="form-grid" id="sandbox-card-fields">
+                <div class="field span-2 card-input-wrap">
+                  <label for="card-number">Card number (test numbers only in Sandbox)</label>
+                  <input id="card-number" type="text" inputmode="numeric" class="input" placeholder="4242 4242 4242 4242" maxlength="23" autocomplete="off" spellcheck="false">
+                  <span id="card-number-err" class="field-error hidden"></span>
+                </div>
+                <div class="field">
+                  <label for="card-expiry">Expiry (MM/YY)</label>
+                  <input id="card-expiry" type="text" inputmode="numeric" class="input mono" placeholder="09/29" maxlength="5" autocomplete="off">
+                  <span id="card-expiry-err" class="field-error hidden"></span>
+                </div>
+                <div class="field">
+                  <label for="card-cvc">Security code (CVC)</label>
+                  <input id="card-cvc" type="password" inputmode="numeric" class="input mono" placeholder="424" maxlength="4" autocomplete="off">
+                  <span id="card-cvc-err" class="field-error hidden"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="card-name">Name on card</label>
+                <input id="card-name" type="text" class="input" placeholder="Clara Vance" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="billing-postal">Billing ZIP / Postal code</label>
+                <input id="billing-postal" type="text" class="input mono" placeholder="10001" maxlength="14" autocomplete="postal-code">
+              </div>
+            </div>
+
+            <div class="payload-monitor">
+              <button type="button" class="payload-monitor-toggle" id="toggle-payload-btn" aria-expanded="false">
+                <span>Inspect exact payload sent to server (proof of zero raw card data)</span>
+                <span class="mono" id="payload-toggle-label">Show</span>
+              </button>
+              <pre class="payload-pre hidden" id="payload-preview"></pre>
+            </div>
+
+            <div id="checkout-error" class="toast-msg hidden" role="alert"></div>
+
+            <div class="action-row">
+              <button type="button" class="btn btn-secondary" id="back-to-passengers-btn">Back to seats</button>
+              <button type="submit" class="btn btn-primary" id="pay-submit-btn">Authorize &amp; book flight</button>
+            </div>
+          </form>
+        </div>
+        <aside class="summary-sticky" id="summary-slot-checkout"></aside>
+      </div>
+
+      <!-- Step 4: Confirmation / Boarding Pass -->
+      <div id="step-panel-confirm" class="hidden">
+        <div class="confirm-wrap" id="confirmation-content"></div>
+      </div>
+    </section>
+
+    <!-- Manage Trip View -->
+    <section id="view-manage" class="flow-section container hidden">
+      <div style="max-width: 720px; margin: 0 auto;">
+        <div class="panel">
+          <h2 class="panel-title">Manage your reservation</h2>
+          <p class="panel-subtitle">Enter your 6-character booking reference and passenger last name to view your itinerary and masked payment receipt.</p>
+          <form id="lookup-form" class="form-grid" novalidate>
+            <div class="field">
+              <label for="lookup-ref">Booking reference (PNR)</label>
+              <input id="lookup-ref" type="text" class="input mono" placeholder="AV-8K4M2P" maxlength="9" required>
+            </div>
+            <div class="field">
+              <label for="lookup-lastname">Passenger last name</label>
+              <input id="lookup-lastname" type="text" class="input" placeholder="Vance" required>
+            </div>
+            <div class="span-2">
+              <button type="submit" class="btn btn-primary" id="lookup-submit-btn">Find reservation</button>
+            </div>
+          </form>
+          <div id="lookup-error" class="toast-msg hidden" role="alert"></div>
+        </div>
+        <div id="lookup-result" style="margin-top: 20px;"></div>
+      </div>
+    </section>
+
+    <!-- Payment Security Architecture View -->
+    <section id="view-security" class="flow-section container hidden">
+      <div style="max-width: 940px; margin: 0 auto;">
+        <div class="section-header">
+          <div>
+            <h2>How credit card payments stay safe</h2>
+            <p>Never store, log, or even touch raw credit card numbers on your own servers. Here is the exact architecture built into AeroVia.</p>
+          </div>
+        </div>
+
+        <div class="sec-grid">
+          <div class="sec-card">
+            <h3>1. Client-side tokenization (PCI SAQ-A)</h3>
+            <p>When connected to a live PCI-DSS Level 1 processor (such as Adyen, Braintree/PayPal, Square, or Checkout.com), the card input runs inside that provider's cross-origin iframe. Card details go straight to the processor over TLS, and your server only ever sees a reference ID, card brand, and last 4 digits.</p>
+          </div>
+          <div class="sec-card">
+            <h3>2. Hard server-side PAN blocker</h3>
+            <p>As defense-in-depth, <span class="mono">server/security.js</span> rejects any API payload containing card keys (<span class="mono">cardNumber</span>, <span class="mono">cvv</span>, <span class="mono">pan</span>) or any Luhn-valid 13–19 digit number inside free-text fields with HTTP <span class="mono">400</span>.</p>
+          </div>
+          <div class="sec-card">
+            <h3>3. Authoritative server-side pricing</h3>
+            <p>Attackers can edit browser JavaScript to submit a \$1 ticket price. AeroVia ignores client totals and recomputes base fares, cabin multipliers, seats, baggage, and taxes strictly from the server catalog before confirming payment.</p>
+          </div>
+          <div class="sec-card">
+            <h3>4. 3D Secure (SCA) &amp; Idempotency</h3>
+            <p>High-risk or regulated cards step through 3D Secure bank verification (try test card <span class="mono">•••• 3220</span>). Every checkout attaches a unique <span class="mono">Idempotency-Key</span> header to eliminate duplicate charges on retries or double-clicks.</p>
+          </div>
+          <div class="sec-card">
+            <h3>5. Webhook HMAC verification</h3>
+            <p>Async bank events hit <span class="mono">POST /api/webhooks/payment</span>, which verifies the signed HMAC-SHA256 digest header against the raw request body using timing-safe comparison before trusting the event.</p>
+          </div>
+          <div class="sec-card">
+            <h3>6. Browser &amp; transport hardening</h3>
+            <p>Responses set strict <span class="mono">Content-Security-Policy</span> (<span class="mono">script-src 'self'</span>), <span class="mono">X-Frame-Options: DENY</span>, <span class="mono">X-Content-Type-Options: nosniff</span>, CSRF origin checks, rate limits, and HSTS in production HTTPS deployments.</p>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top: 22px;">
+          <h3 class="panel-title">Connecting Your Chosen Payment Processor</h3>
+          <p class="panel-subtitle">AeroVia uses a clean adapter interface in <span class="mono">server/payment-gateway.js</span> so you can plug in Adyen, Braintree/PayPal, Square, Checkout.com, or any other PCI-compliant processor without changing booking logic.</p>
+          <pre class="code-block">cp .env.example .env
+# Register your processor adapter in server/payment-gateway.js, then set:
+PAYMENT_PROVIDER=your_provider
+PAYMENT_PUBLIC_KEY=your_public_key
+PAYMENT_SECRET_KEY=your_secret_key
+PAYMENT_WEBHOOK_SECRET=your_webhook_secret
+NODE_ENV=production
+npm start</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 3D Secure Modal -->
+  <div id="threeds-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="threeds-title">
+    <div class="modal-card">
+      <h3 id="threeds-title">3D Secure Bank Verification</h3>
+      <p>Your issuing bank requires Strong Customer Authentication to authorize this flight purchase (sandbox simulation).</p>
+      <div class="modal-detail-box">
+        <div class="modal-detail-row"><span>Merchant</span><strong>AeroVia Airlines</strong></div>
+        <div class="modal-detail-row"><span>Card</span><strong class="mono" id="threeds-card-label">Visa •••• 3220</strong></div>
+        <div class="modal-detail-row"><span>Amount</span><strong class="mono" id="threeds-amount-label">$0.00</strong></div>
+      </div>
+      <div class="field" style="margin-bottom: 16px;">
+        <label for="threeds-code">One-time verification code (demo: 482910)</label>
+        <input id="threeds-code" type="text" class="input mono" value="482910" maxlength="6" autocomplete="off">
+      </div>
+      <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button type="button" class="btn btn-secondary" id="threeds-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="threeds-approve-btn">Approve payment</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>AeroVia — Demonstration flight booking platform with PCI-SAQ-A safe checkout architecture.</span>
+      <span class="mono">TLS · Tokenized Payments · Zero PAN Storage</span>
+    </div>
+  </footer>
+
+  <script src="demo-adapter.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
