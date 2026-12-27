@@ -1,0 +1,15 @@
+{
+  "name": "aerovia-safe-flight-booking",
+  "version": "1.0.0",
+  "description": "Flight booking web application demonstrating PCI-SAQ-A safe credit card tokenization with a provider-agnostic payment gateway interface.",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test:security": "node server/test-security.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
